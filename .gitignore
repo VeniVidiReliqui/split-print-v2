@@ -1,0 +1,6 @@
+layout/generated/layout_preview.png
+__pycache__/
+.DS_Store
+*.kicad_prl
+fp-info-cache
+pcb/logs/
