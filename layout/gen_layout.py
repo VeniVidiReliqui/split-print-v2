@@ -25,22 +25,13 @@ def key_cell(k, grow=0.0):
 
 
 def outline_left(variant):
+    """Board outline: a rounded rectangle (straight top and bottom edges, MCU strip on the inner side)."""
     lay = L.layout(variant, "left")
-    shapes = [key_cell(k, L.EDGE_MARGIN) for k in lay["keys"]]
-    b = lay["block"]
-    b5 = lay["keys"][-1]
-    x_right = max(b["x"] + b["w"], max(p[0] for p in key_cell(b5, L.EDGE_MARGIN).exterior.coords))
-    # MCU region: from the inner column to the right edge, top edge down to the thumb fan
-    shapes.append(box(b["x"] - L.BLOCK_GAP, lay["y_top"], x_right, b5["y"]))
-    # straight top edge across the whole board
-    shapes.append(box(-L.H - L.EDGE_MARGIN, lay["y_top"], x_right, 0))
-    for h in lay["holes"]:
-        shapes.append(Point(h["x"], h["y"]).buffer(4.6))
-    u = unary_union(shapes)
-    u = u.buffer(L.CLOSE_R, join_style=1).buffer(-L.CLOSE_R, join_style=1)      # close notches
+    u = box(*lay["rect"])
+    for k in lay["keys"]:
+        assert u.contains(key_cell(k, L.EDGE_MARGIN - 0.01)), k["name"]
     u = u.buffer(-L.ROUND_R, join_style=1).buffer(L.ROUND_R, join_style=1, resolution=8)  # round corners
     u = u.simplify(0.01)
-    assert u.geom_type == "Polygon" and not u.interiors
     pts = lambda g: [(round(x, 3), round(y, 3)) for x, y in list(g.exterior.coords)[:-1]]
     # inset copy: handed to the autorouter as the board boundary so tracks keep off the edge
     return pts(u), pts(u.buffer(-0.5, join_style=1).simplify(0.01))

@@ -35,6 +35,7 @@ DIODE_LOCAL = (8.1, 3.6)        # diode centre in key-local coordinates
 COL_X, COL_VIA_Y = -7.6, 0.6    # column trunk (F.Cu) / via position, key-local
 ROW_Y = 9.2                     # row trunk (B.Cu), key-local
 ROW_JOG_X = 9.05                # where a row trunk steps to the next column's stagger
+GND_VIA_LOCAL = (8.3, -8.0)     # ground stitching via, key-local
 
 
 def P(x, y):
@@ -75,8 +76,11 @@ class Builder:
         fp.SetFPID(pcbnew.LIB_ID(lib, name))
         return fp
 
-    def place(self, lib, name, ref, value, x, y, side="F", angle=0.0, face=None, nets=None):
-        """Place a footprint at layout coords.  angle = degrees clockwise (top view)."""
+    def place(self, lib, name, ref, value, x, y, side="F", angle=0.0, face=None, nets=None, pads_at=None):
+        """Place a footprint at layout coords.  angle = degrees clockwise (top view).
+        face=(pad, point): rotate so that pad is nearest the point.
+        pads_at={net: point}: rotate so that the pads carrying those nets land on those
+        points (used for parts copied from the reference layout); must match to 0.05 mm."""
         fp = self.load_fp(lib, name)
         fp.SetReference(ref)
         fp.SetValue(value)
@@ -84,7 +88,20 @@ class Builder:
         fp.SetPosition(self.S(x, y))
         if side == "B":
             fp.Flip(fp.GetPosition(), pcbnew.FLIP_DIRECTION_LEFT_RIGHT)
-        if face is None:
+        if pads_at:
+            best = None
+            for a in (0, 90, 180, 270):
+                fp.SetOrientationDegrees(a)
+                err = 0.0
+                for net, (tx, ty) in pads_at.items():
+                    err = max(err, min(math.hypot(pcbnew.ToMM(p.GetPosition().x) - tx - self.ox,
+                                                  pcbnew.ToMM(p.GetPosition().y) - ty - self.oy)
+                                       for p in fp.Pads() if nets.get(p.GetNumber()) == net))
+                if best is None or err < best[0]:
+                    best = (err, a)
+            fp.SetOrientationDegrees(best[1])
+            assert best[0] < 0.05, (ref, "cannot match the reference pad positions", best)
+        elif face is None:
             fp.SetOrientationDegrees(-angle)
         else:
             pad, (tx, ty) = face
@@ -157,7 +174,7 @@ class Builder:
         F.Cu track down the column at key-local x = COL_X, which is clear of every
         switch hole.  Rows: a B.Cu track in the free strip just below each row
         (key-local y = ROW_Y), stepping between columns to follow the stagger.
-        The two fanned thumb keys and the runs to the MCU are left to the autorouter.
+        The runs from the trunks to the MCU are left to the autorouter.
         """
         straight = [k for k in self.lay["keys"] if k["rot"] == 0]
         cols, rows = {}, {}
@@ -233,6 +250,8 @@ class Builder:
             # diode side: MX right pad -> Choc right pad, and -> diode anode
             self.track([G(7.0, -5.08), G(7.0, 6.2), G(4.0, 6.2)], mid)
             self.track([G(7.0, dy - 1.65), G(dx, dy - 1.65)], mid)
+            # ground stitching via in the free corner of every key cell: ties the two pours together
+            self.via(*G(*GND_VIA_LOCAL), "GND")
 
         self.route_matrix()
 
@@ -248,8 +267,9 @@ class Builder:
             face = prt["face"]
             if face:
                 face = (face[0], (b["x"] + face[1][0], b["y"] + face[1][1]))
+            pads_at = {n: (b["x"] + x, b["y"] + y) for n, (x, y) in prt["pads_at"].items()} if "pads_at" in prt else None
             fp = self.place(lib, name, prt["ref"], prt["value"], b["x"] + prt["x"], b["y"] + prt["y"],
-                            side=prt["side"], face=face, nets=prt["nets"])
+                            side=prt["side"], face=face, nets=prt["nets"], pads_at=pads_at)
             info = C.PARTS.get(prt["value"])
             if info:
                 self.set_field(fp, "LCSC", info[2])
@@ -259,18 +279,10 @@ class Builder:
                 fp.SetExcludedFromPosFiles(True)
             placed[prt["ref"]] = fp
             if prt.get("label"):
-                self.text(prt["label"], b["x"] + prt["x"], b["y"] + prt["y"] + (9.5 if prt["fp"] == "USBC" else 4.2),
-                          pcbnew.B_SilkS, 1.0)
+                self.text(prt["label"], b["x"] + prt["x"], b["y"] + prt["y"] + (-1.4 if prt["fp"] == "USBC" else 4.2),
+                          pcbnew.B_SilkS, 0.9)
                 if prt["fp"] == "USBC":
-                    self.text(prt["label"], b["x"] + prt["x"], b["y"] + 9.5, pcbnew.F_SilkS, 1.2)
-
-        # each crystal load cap must sit beside the crystal terminal it is wired to
-        y1 = placed["Y1"]
-        for ref in ("C4", "C5"):
-            cx, cy = self.pad_xy(placed[ref], "1")
-            near = min(("1", "3"), key=lambda n: math.hypot(self.pad_xy(y1, n)[0] - cx, self.pad_xy(y1, n)[1] - cy))
-            want = [p.GetNetname() for p in placed[ref].Pads() if p.GetNumber() == "1"][0]
-            assert want == ("XIN" if near == "1" else "XOUT_R"), (ref, want, near)
+                    self.text(prt["label"], b["x"] + prt["x"], b["y"] + 9.5, pcbnew.F_SilkS, 1.1)
 
         # sanity: MCU orientation as assumed by circuit.py (top view: pin 46 north-west, pin 1 north-east)
         u1 = placed["U1"]
@@ -279,42 +291,90 @@ class Builder:
             px, py = self.pad_xy(u1, pin)
             assert abs(px - mx - ex) < 0.01 and abs(py - my - ey) < 0.01, (pin, px - mx, py - my)
 
-        # ground vias under the MCU's exposed pad (0.3 mm drill; the library's
-        # "ThermalVias" variant uses 0.2 mm drills, below the cheap-fab minimum)
-        for dx, dy in ((0, 0), (-1.1, -1.1), (1.1, -1.1), (-1.1, 1.1), (1.1, 1.1)):
+        # ground vias in the exposed pad, in the cross-shaped band the footprint keeps free of
+        # solder paste (RP2350A_QFN-60_SplitPaste), so solder is not pulled down the holes
+        for dx, dy in ((0, 0), (-1.2, 0), (1.2, 0), (0, -1.2), (0, 1.2)):
             self.via(mx + dx, my + dy, "GND")
 
-        # Core-regulator escape, scripted (see docs/DESIGN.md).  C6 straddles pin 48:
-        # PGND (47) and VREG_VIN (49) run straight into its pads, which keeps the
-        # switching loop as small as it can be.  VREG_LX (48) and VREG_FB (50) cannot
-        # get out past C6 on the bottom layer, so they drop through vias in the ring
-        # between the pin row and the exposed pad and leave on the top layer.
-        self.track([(mx - 2.4, my - 3.45), (mx - 2.4, my - 5.3)], "GND", width=0.2)
-        self.track([(mx - 1.6, my - 3.45), (mx - 1.6, my - 5.3)], "+3V3", width=0.2)
-        self.track([(mx - 2.0, my - 3.45), (mx - 2.0, my - 2.4)], "VREG_LX", width=0.2)
-        self.via(mx - 2.0, my - 2.4, "VREG_LX")
-        self.track([(mx - 2.0, my - 2.4), (mx - 2.0, my - 5.2), (mx - 4.55, my - 7.75)], "VREG_LX",
-                   layer=pcbnew.F_Cu, width=0.3)
-        self.via(mx - 4.55, my - 7.75, "VREG_LX")
-        self.track([(mx - 4.55, my - 7.75), (mx - 4.55, my - 6.3)], "VREG_LX", width=0.3)
-        self.track([(mx - 1.2, my - 3.45), (mx - 1.2, my - 2.4)], "+1V1", width=0.2)
-        self.via(mx - 1.2, my - 2.4, "+1V1")
+        # The MCU core - regulator, decoupling, crystal, USB series resistors, flash - copied
+        # from Raspberry Pi's RP2350A Minimal design, mirrored for bottom-side assembly
+        # (tools/extract_rpi_reference.py).  Locked, so the autorouter works around it.
+        ref = C.reference_copper(lay["rows"], self.hand)
+        lyr = {"F.Cu": pcbnew.F_Cu, "B.Cu": pcbnew.B_Cu}
+        for x0, y0, x1, y1, w, layer, net in ref["tracks"]:
+            self.track([(b["x"] + x0, b["y"] + y0), (b["x"] + x1, b["y"] + y1)], net, layer=lyr[layer], width=w)
+        for x, y, d, drill, net in ref["vias"]:
+            self.via(b["x"] + x, b["y"] + y, net, dia=d, drill=max(drill, 0.3))
+        for zd in ref["zones"]:
+            z = pcbnew.ZONE(self.board)
+            z.SetLayer(lyr[zd["layer"]])
+            z.SetNet(self.net(zd["net"]))
+            z.SetAssignedPriority(zd["priority"])
+            z.SetZoneName("REF_%s" % zd["net"])
+            o = z.Outline()
+            o.NewOutline()
+            for x, y in zd["points"]:
+                o.Append(mm(b["x"] + x + self.ox), mm(b["y"] + y + self.oy))
+            z.SetLocalClearance(mm(max(zd["clearance"], 0.15)))
+            z.SetMinThickness(mm(zd["min_width"]))
+            z.SetPadConnection(pcbnew.ZONE_CONNECTION_FULL)
+            z.SetIslandRemovalMode(pcbnew.ISLAND_REMOVAL_MODE_ALWAYS)
+            self.board.Add(z)
+
+        # no tracks or vias under the USB-C receptacle shells (the shell is metal and sits on
+        # the solder mask); copper pour is still allowed there
+        for ref_ in ("J1", "J2"):
+            self.keepout_under(placed[ref_])
 
         # silkscreen
-        tx, ty = b["x"] + 20, b["y"] + 44.5
-        title = "split-print v2  %s-key  %s" % (self.variant, self.hand.upper())
-        self.text(title, tx, ty, pcbnew.B_SilkS, 1.2)
-        self.text(title, tx, ty, pcbnew.F_SilkS, 1.2)
-        self.text("LINK port is NOT USB - connect only to the other half", b["x"] + 20, b["y"] + 46.4,
+        tx, ty = b["x"] + 14, b["y"] + 67.5
+        title = "split-print v2 %s %s" % (self.variant, self.hand.upper())
+        self.text(title, tx, ty, pcbnew.B_SilkS, 1.0)
+        self.text(title, tx, ty, pcbnew.F_SilkS, 1.0)
+        self.text("LINK is NOT USB: other half only", b["x"] + 14, b["y"] + 69.5,
                   pcbnew.F_SilkS, 0.8)
 
+        # fill the copied local zones, so they are exported to the autorouter as fixed copper
+        pcbnew.ZONE_FILLER(self.board).Fill(self.board.Zones())
         pcbnew.SaveBoard(self.stage, self.board)
         self.write_project("stage_unrouted")
         ok = self.export_dsn(pcbnew.LoadBoard(self.stage))
         print("built %s  footprints=%d  nets=%d  dsn=%s" % (
             self.name, len(self.board.GetFootprints()), self.board.GetNetCount(), ok))
 
+    def keepout_under(self, fp):
+        """Rule area over a USB-C receptacle body, from the board edge to just short of its
+        signal-pad row: no tracks, no vias."""
+        T = pcbnew.ToMM
+        xs, ys = [], []
+        for g in fp.GraphicalItems():
+            if g.GetLayer() in (pcbnew.F_Fab, pcbnew.B_Fab) and g.GetClass() == "PCB_SHAPE":
+                bb = g.GetBoundingBox()
+                xs += [T(bb.GetLeft()), T(bb.GetRight())]
+                ys += [T(bb.GetTop()), T(bb.GetBottom())]
+        pads = [p for p in fp.Pads() if p.GetAttribute() == pcbnew.PAD_ATTRIB_SMD]
+        pad_top = min(T(p.GetBoundingBox().GetTop()) for p in pads)
+        x0, y0, x1 = min(xs), min(ys), max(xs)
+        y1 = pad_top - 0.35
+        assert y1 > y0 + 3, ("USB-C receptacle is not oriented as expected", fp.GetReference(), x0, y0, x1, max(ys), pad_top)
+        z = pcbnew.ZONE(self.board)
+        z.SetIsRuleArea(True)
+        z.SetDoNotAllowTracks(True)
+        z.SetDoNotAllowVias(True)
+        z.SetDoNotAllowPads(False)
+        z.SetDoNotAllowZoneFills(False)
+        z.SetDoNotAllowFootprints(False)
+        z.SetLayer(fp.GetLayer())
+        z.SetZoneName("KEEPOUT_%s" % fp.GetReference())
+        o = z.Outline()
+        o.NewOutline()
+        for x, y in ((x0, y0 - 2), (x1, y0 - 2), (x1, y1), (x0, y1)):
+            o.Append(mm(x), mm(y))
+        self.board.Add(z)
+
     def export_dsn(self, board):
+        board.BuildConnectivity()
+        pcbnew.ZONE_FILLER(board).Fill(board.Zones())   # filled zones are exported as fixed copper
         board.SynchronizeNetsAndNetClasses(True)     # so the DSN carries the net classes
         dsn = os.path.join(self.outdir, self.name + ".dsn")
         ok = pcbnew.ExportSpecctraDSN(board, dsn)
@@ -337,13 +397,40 @@ class Builder:
         txt = open(dsn).read()
         # board boundary -> 0.5 mm inset, so routed copper keeps clear of the edge
         a = txt.index("(boundary")
-        b = txt.index("(via ", a)
+        depth, b = 0, a                 # end of the (boundary ...) expression only
+        while True:
+            depth += {"(": 1, ")": -1}.get(txt[b], 0)
+            b += 1
+            if depth == 0:
+                break
         pts = " ".join("%d %d" % (round((x + self.ox) * 1000), -round((y + self.oy) * 1000))
                        for x, y in self.lay["route_boundary"] + self.lay["route_boundary"][:1])
-        txt = txt[:a] + "(boundary\n      (path pcb 0  %s)\n    )\n    " % pts + txt[b:]
+        txt = txt[:a] + "(boundary\n      (path pcb 0  %s)\n    )" % pts + txt[b:]
+        # The copied reference zones arrive as (plane ...) entries, which Freerouting treats as
+        # connections but not as obstacles: it will happily run another net through the
+        # regulator's switching node.  Add each one again as a keepout.
+        import re as _re
+        keep = []
+        for m in _re.finditer(r"\(plane [^\s]+ (\(polygon [^()]*\))\)", txt):
+            keep.append("    (keepout \"\" %s)\n" % m.group(1))
+        if keep:
+            i = txt.index("(via ", txt.index("(structure"))
+            txt = txt[:i] + "".join(keep).lstrip() + "    " + txt[i:]
         txt = txt.replace("(clearance 200)", cl, 1)                     # (structure (rule ...))
         txt = re.sub(r"(\(class kicad_default .*?\(rule\s+\(width \d+\)\s+)\(clearance \d+\)",
                      lambda m: m.group(1) + cl, txt, flags=re.S)
+        # ROUTE_SEED > 0 shuffles the order of the nets.  The circuit is unchanged, but the
+        # autorouter works through them in file order, so this gives a different (equally valid)
+        # routing attempt when one attempt leaves a connection it cannot finish.
+        seed = int(os.environ.get("ROUTE_SEED", "0"))
+        if seed:
+            import random
+            a = txt.index("(network")
+            b = txt.index("(class ", a)
+            head, body = txt[a:b].split("(net ", 1)
+            nets = ["(net " + n for n in body.split("(net ")]
+            random.Random(seed).shuffle(nets)
+            txt = txt[:a] + head + "".join(nets) + txt[b:]
         open(dsn, "w").write(txt)
 
     def set_field(self, fp, name, value):
@@ -369,7 +456,7 @@ class Builder:
         # The router leaves ~0.05 mm slivers where it meets the scripted tracks; drop them,
         # then reload so the SWIG wrappers are fresh before zones are created.
         short = [t for t in self.board.GetTracks()
-                 if t.Type() != pcbnew.PCB_VIA_T and t.GetLength() < mm(0.1)]
+                 if t.Type() != pcbnew.PCB_VIA_T and t.GetLength() < mm(0.1) and not t.IsLocked()]
         for t in short:
             self.board.RemoveNative(t)
         tmp = os.path.join(self.outdir, "stage_routed.kicad_pcb")
@@ -397,8 +484,7 @@ class Builder:
             z.SetThermalReliefSpokeWidth(mm(0.3))
             z.SetIslandRemovalMode(pcbnew.ISLAND_REMOVAL_MODE_ALWAYS)
             self.board.Add(z)
-        for t in self.board.GetTracks():
-            t.SetLocked(False)
+        # scripted and reference copper stays locked, so it is not nudged by accident in KiCad
         pcbnew.ZONE_FILLER(self.board).Fill(self.board.Zones())
         pcbnew.SaveBoard(self.path, self.board)
         self.write_project()
@@ -407,8 +493,13 @@ class Builder:
         print("finished %s  track segments=%d  vias=%d" % (self.name, len(tracks) - vias, vias))
 
     def tidy(self):
-        """Delete tracks that DRC reports as dangling (router leftovers lying on scripted copper)."""
+        """Delete tracks that DRC reports as dangling.  Unlocked ones are autorouter leftovers
+        lying on scripted copper and go at once.  A locked one (an unused stub of the copied
+        reference copper) is removed only if a DRC run confirms nothing gets disconnected:
+        the router may have joined it part-way along, which makes its end 'dangle' while the
+        segment still carries the connection."""
         import re
+        import subprocess
         self.board = pcbnew.LoadBoard(self.path)
         drc = json.load(open(os.path.join(self.outdir, "drc.json")))
         want = []
@@ -417,7 +508,7 @@ class Builder:
                 it = v["items"][0]
                 m = re.search(r"length ([0-9.]+) mm", it["description"])
                 want.append((it["pos"]["x"], it["pos"]["y"], float(m.group(1)) if m else None))
-        doomed = []
+        free, locked = [], []
         for t in self.board.GetTracks():
             if t.Type() == pcbnew.PCB_VIA_T:
                 continue
@@ -425,45 +516,49 @@ class Builder:
             ln = pcbnew.ToMM(t.GetLength())
             for x, y, wl in want:
                 if (wl is None or abs(wl - ln) < 0.002) and any(abs(ex - x) < 0.02 and abs(ey - y) < 0.02 for ex, ey in ends):
-                    doomed.append(t)
+                    (locked if t.IsLocked() else free).append(t)
                     break
-        for t in doomed:
+        for t in free:
             self.board.RemoveNative(t)
+        kc = os.environ.get("KICAD_CLI") or "/Applications/KiCad/KiCad.app/Contents/MacOS/kicad-cli"
+        rpt = os.path.join(self.outdir, "tidy_drc.json")
+
+        def unconnected():
+            pcbnew.SaveBoard(self.path, self.board)
+            subprocess.run([kc, "pcb", "drc", "--format", "json", "-o", rpt, self.path],
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            return len(json.load(open(rpt)).get("unconnected_items", []))
+
+        removed = len(free)
+        if locked:
+            base = unconnected()
+            for t in locked:
+                keep = pcbnew.PCB_TRACK(t)
+                self.board.RemoveNative(t)
+                if unconnected() > base:
+                    keep.SetLocked(True)
+                    self.board.Add(keep)
+                else:
+                    removed += 1
+            os.remove(rpt)
         pcbnew.ZONE_FILLER(self.board).Fill(self.board.Zones())
         pcbnew.SaveBoard(self.path, self.board)
         self.write_project()
-        print("  tidy: removed %d dangling track(s)" % len(doomed))
-
-    def rename_keys(self):
-        """One-off migration: SWrc/Drc -> Krc/DKrc on an already-routed board (KiCad reads
-        'D01' and 'D1' as the same reference, which collided with the controller parts)."""
-        import re
-        self.board = pcbnew.LoadBoard(self.path)
-        n = 0
-        for fp in self.board.GetFootprints():
-            m = re.fullmatch(r"(SW|D)(\d\d)", fp.GetReference())
-            if m:
-                fp.SetReference(("K" if m.group(1) == "SW" else "DK") + m.group(2))
-                n += 1
-        for net in self.board.GetNetInfo().NetsByNetcode().values():
-            m = re.fullmatch(r"Net-\(D(\d\d)-A\)", net.GetNetname())
-            if m:
-                net.SetNetname("Net-(DK%s-A)" % m.group(1))
-        pcbnew.SaveBoard(self.path, self.board)
-        self.write_project()
-        print("  renamed %d matrix footprints" % n)
+        print("  tidy: removed %d dangling track(s)" % removed)
 
     def link(self):
         """Tie the board to its generated schematic so KiCad's schematic-parity check and
-        'Update PCB from Schematic' see them as one design:  footprint -> symbol links,
-        the symbol fields (MPN, LCSC) on every footprint, and the 'unconnected-(...)' nets
-        that KiCad gives to deliberately unused pins.  argv[4] = schematic netlist."""
+        'Update PCB from Schematic' see them as one design: footprint -> symbol links, the
+        symbol fields (MPN, LCSC) on every footprint, an empty Datasheet field (the footprints
+        copied from Raspberry Pi's design carry links to their internal datasheet store), and
+        the 'unconnected-(...)' nets KiCad gives deliberately unused pins.
+        argv[4] = schematic netlist (kicad-cli sch export netlist --format kicadsexpr)."""
         import uuid
         sys.path.insert(0, os.path.join(HERE, "..", "tools"))
         from gen_schematic import parse, find
         self.board = pcbnew.LoadBoard(self.path)
         net = parse(open(sys.argv[4]).read())
-        one = lambda e, k: str(find(e, k)[0][1])
+        one = lambda e, k: str(find(e, k)[0][1])                     # noqa: E731
         fields = {}
         for c in find(find(net, "components")[0], "comp"):
             fl = find(c, "fields")
@@ -478,6 +573,9 @@ class Builder:
             ref = fp.GetReference()
             sym = uuid.uuid5(uuid.NAMESPACE_URL, "split-print-v2/%s/sym/%s" % (self.name, ref))
             fp.SetPath(pcbnew.KIID_PATH("/%s" % sym))
+            for f in fp.GetFields():
+                if f.GetName() in ("Datasheet", "Description"):
+                    f.SetText("")
             have = {f.GetName() for f in fp.GetFields()}
             for k, v in fields.get(ref, {}).items():
                 if k not in have:
@@ -493,6 +591,44 @@ class Builder:
         pcbnew.ZONE_FILLER(self.board).Fill(self.board.Zones())
         pcbnew.SaveBoard(self.path, self.board)
         self.write_project()
+
+    def widen(self):
+        """Give autorouted tracks their net class width (Freerouting routes everything at the
+        default width).  Every widened track that then breaks a clearance rule goes back to
+        its routed width; repeated until the design-rule check is clean."""
+        import subprocess
+        self.board = pcbnew.LoadBoard(self.path)
+        want = {}
+        for net, cls in C.NET_CLASS.items():
+            want[net] = mm(C.NETCLASSES[cls][1])
+        orig = {}
+        for t in self.board.GetTracks():
+            if t.Type() == pcbnew.PCB_VIA_T or t.IsLocked():
+                continue
+            w = want.get(t.GetNetname())
+            if w and t.GetWidth() < w:
+                orig[t.m_Uuid.AsString()] = t.GetWidth()
+                t.SetWidth(w)
+        kc = os.environ.get("KICAD_CLI") or "/Applications/KiCad/KiCad.app/Contents/MacOS/kicad-cli"
+        if not os.path.exists(kc):
+            raise RuntimeError("set KICAD_CLI to the kicad-cli executable")
+        rpt = os.path.join(self.outdir, "widen_drc.json")
+        reverted = 0
+        for _ in range(6):
+            pcbnew.ZONE_FILLER(self.board).Fill(self.board.Zones())
+            pcbnew.SaveBoard(self.path, self.board)
+            subprocess.run([kc, "pcb", "drc", "--format", "json", "--severity-error", "-o", rpt, self.path],
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            bad = {i.get("uuid") for v in json.load(open(rpt))["violations"] for i in v["items"]}
+            hit = [t for t in self.board.GetTracks() if t.m_Uuid.AsString() in orig and t.m_Uuid.AsString() in bad]
+            if not hit:
+                break
+            for t in hit:
+                t.SetWidth(orig.pop(t.m_Uuid.AsString()))
+                reverted += 1
+        os.remove(rpt)
+        self.write_project()
+        print("  widen: %d track segments at net-class width, %d left narrower" % (len(orig), reverted))
 
     def patch(self):
         """Add the tracks/vias computed by tools/patch_route.py, then re-pour the zones."""

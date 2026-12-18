@@ -274,7 +274,8 @@ GROUPS = [
     ("QSPI flash, BOOT button", ["U2", "C3", "R4", "SW2"], 2),
     ("USB-C to the computer (J1)", ["J1", "R5", "R6", "U4", "R7", "R8"], 3),
     ("Power: fuse, reverse-feed diode, 3.3 V LDO, VBUS sense", ["F1", "D1", "U3", "C1", "C2", "R10", "R11"], 3),
-    ("Link to the other half (J2): +5V, GND, two data lines on D+/D-", ["J2", "U5", "R13", "R14", "R15", "R16"], 3),
+    ("Link to the other half (J2): two data lines on D+/D-", ["J2", "U5", "R13", "R14", "R15", "R16"], 3),
+    ("LINK power: 5 V out only to a sink (CC pull-down), never into a source", ["Q1", "R17", "Q2", "R18", "R19", "R20", "R21"], 2),
 ]
 HORIZONTAL = {"R0402", "C0402", "C0805", "L2016", "F1206"}      # 2-pin vertical symbols drawn rotated 90
 MARGIN_X, MARGIN_Y, TITLE_H, GROUP_GAP = 18.0, 18.0, 8.0, 6.0
@@ -282,11 +283,11 @@ MARGIN_X, MARGIN_Y, TITLE_H, GROUP_GAP = 18.0, 18.0, 8.0, 6.0
 
 def cell_for(part):
     """Return (w, h, draw(sheet, x0, y0)) for one controller-block part."""
-    libname, name = C.SYMBOL[part["fp"]]
-    a = 90 if part["fp"] in HORIZONTAL else 0
+    libname, name = part.get("symbol") or C.SYMBOL[part["fp"]]
+    a = 90 if (part["fp"] in HORIZONTAL or (libname == "Device" and name in ("R", "C", "L", "Polyfuse"))) else 0
     pins = sym_pins(libname, name)
     nets = dict(part["nets"])
-    if part["fp"] == "XTAL":
+    if name == "Crystal_GND24":
         nets.setdefault("4", nets.get("2"))
     pts = [rot(p["x"], p["y"], a) + ((p["ang"] + a + 180) % 360, nets.get(p["num"])) for p in pins]
     m = {0: 5.0, 90: 5.0, 180: 5.0, 270: 5.0}
@@ -357,7 +358,7 @@ def build(variant, hand):
             if isinstance(it, list) and it[0] == "property" and str(it[1]) == "Reference":
                 it[-1] = sh.font(hide=True)
     # mounting holes (beside the power flags)
-    x0 = colx[3] + 118
+    x0 = colx[3] + 142
     sh.text("Mounting holes (M2, 2.4 mm NPTH)", x0, y0 + 4.0)
     for i, h in enumerate(lay["holes"]):
         hx, hy = snap(x0 + 6 + i * 17), snap(y0 + TITLE_H + 8)
@@ -385,7 +386,8 @@ def build(variant, hand):
                  footprint="Diode_SMD:D_SOD-123", fields={"MPN": C.PARTS["1N4148W"][1], "LCSC": C.PARTS["1N4148W"][2]},
                  ref_at=(dx, dy + 3.2), val_at=(dx + 12, dy + 3.2))
         sh.wire(sx + 5.08, sy, sx + 5.08, dy)            # switch pin 2 -> diode anode
-    outdir = os.path.join(ROOT, "pcb", "out", "%s_%s" % (variant, hand))
+    outdir = os.environ.get("SCHEMATIC_OUTDIR") or os.path.join(ROOT, "pcb", "out", "%s_%s" % (variant, hand))
+    os.makedirs(outdir, exist_ok=True)
     # project library tables, so the project opens (and ERC runs) without any global KiCad setup
     symlibs = sorted({k.split(":")[0] for k in sh.libsyms})
     with open(os.path.join(outdir, "sym-lib-table"), "w") as f:

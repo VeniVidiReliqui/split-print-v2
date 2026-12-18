@@ -7,33 +7,33 @@ Both the PCB (`pcb/generate_pcb.py`) and the KiCad schematic (`tools/gen_schemat
 
 | Ref | Value | Footprint | Part |
 |---|---|---|---|
-| U1 | RP2350A | QFN-60-1EP_7x7mm_P0.4mm_EP3.4x3.4mm | Raspberry Pi RP2350A0A2 (SC1512) |
-| C6 | 4.7u | C_0402_1005Metric | generic |
-| L1 | 3.3uH | L_Abracon_AOTA-B201610S | Abracon AOTA-B201610S3R3-101-T |
-| C7 | 4.7u | C_0402_1005Metric | generic |
-| C9 | 4.7u | C_0402_1005Metric | generic |
-| R3 | 33R | R_0402_1005Metric | generic |
-| C10 | 100n | C_0402_1005Metric | generic |
-| C11 | 100n | C_0402_1005Metric | generic |
-| C12 | 100n | C_0402_1005Metric | generic |
-| C13 | 100n | C_0402_1005Metric | generic |
-| C14 | 100n | C_0402_1005Metric | generic |
-| C15 | 100n | C_0402_1005Metric | generic |
-| C16 | 100n | C_0402_1005Metric | generic |
-| C17 | 100n | C_0402_1005Metric | generic |
-| C18 | 100n | C_0402_1005Metric | generic |
-| C19 | 100n | C_0402_1005Metric | generic |
-| Y1 | 12MHz | Crystal_SMD_3225-4Pin_3.2x2.5mm | Abracon ABM8-272-T3 |
-| R2 | 1k | R_0402_1005Metric | generic |
-| C4 | 15p | C_0402_1005Metric | generic |
-| C5 | 15p | C_0402_1005Metric | generic |
+| U1 | RP2350A | RP2350A_QFN-60_SplitPaste | Raspberry Pi RP2350A0A2 (SC1512) |
+| C6 | 4.7u | RPi_generic_capc1005x50_wide | generic |
+| C7 | 4.7u | RPi_generic_capc1005x50_wide | generic |
+| L1 | 3.3uH | RPi_abracon_aota-b201610s3r3-101-t | Abracon AOTA-B201610S3R3-101-T |
+| C9 | 4.7u | RPi_generic_capc1005x50 | generic |
+| R3 | 33R | RPi_generic_resc1005x35 | generic |
+| C10 | 100n | RPi_generic_capc1005x50 | generic |
+| C11 | 100n | RPi_generic_capc1005x50 | generic |
+| C12 | 100n | RPi_generic_capc1005x50 | generic |
+| C13 | 100n | RPi_generic_capc1005x50 | generic |
+| C14 | 100n | RPi_generic_capc1005x50 | generic |
+| C15 | 100n | RPi_generic_capc1005x50 | generic |
+| C16 | 100n | RPi_generic_capc1005x50 | generic |
+| C17 | 100n | RPi_generic_capc1005x50 | generic |
+| C18 | 100n | RPi_generic_capc1005x50 | generic |
+| C19 | 100n | RPi_generic_capc1005x50 | generic |
+| Y1 | 12MHz | RPi_generic_xtalcc320x250x80-4 | Abracon ABM8-272-T3 |
+| R2 | 1k | RPi_generic_resc1005x35 | generic |
+| C4 | 15p | RPi_generic_capc1005x50 | generic |
+| C5 | 15p | RPi_generic_capc1005x50 | generic |
+| R7 | 27R | RPi_generic_resc1005x35 | generic |
+| R8 | 27R | RPi_generic_resc1005x35 | generic |
+| U2 | W25Q128JVS | RPi_generic_soic127p790x195-8 | Winbond W25Q128JVSIQ |
 | R1 | 10k | R_0402_1005Metric | generic |
 | TP1 | SWCLK | TestPoint_Pad_D1.5mm |  |
 | TP2 | SWDIO | TestPoint_Pad_D1.5mm |  |
 | TP3 | GND | TestPoint_Pad_D1.5mm |  |
-| R7 | 27R | R_0402_1005Metric | generic |
-| R8 | 27R | R_0402_1005Metric | generic |
-| U2 | W25Q128JVS | SOIC-8_5.3x5.3mm_P1.27mm | Winbond W25Q128JVSIQ |
 | C3 | 100n | C_0402_1005Metric | generic |
 | R4 | 1k | R_0402_1005Metric | generic |
 | SW1 | TS-1187A | SW_Push_1P1T_XKB_TS-1187A | XKB TS-1187A-B-A-B |
@@ -42,15 +42,22 @@ Both the PCB (`pcb/generate_pcb.py`) and the KiCad schematic (`tools/gen_schemat
 | R5 | 5.1k | R_0402_1005Metric | generic |
 | R6 | 5.1k | R_0402_1005Metric | generic |
 | U4 | USBLC6-2SC6 | SOT-23-6 | ST USBLC6-2SC6 |
-| F1 | 500mA PTC | Fuse_1206_3216Metric | e.g. Littelfuse 1206L050YR |
+| F1 | 500mA PTC | Fuse_1206_3216Metric | Littelfuse 1206L050YR |
 | D1 | B5819W | D_SOD-123 | B5819W |
 | U3 | AP2112K-3.3 | SOT-23-5 | Diodes Inc. AP2112K-3.3TRG1 |
 | C1 | 10u | C_0805_2012Metric | generic |
 | C2 | 10u | C_0805_2012Metric | generic |
-| R10 | 5.1k | R_0402_1005Metric | generic |
-| R11 | 10k | R_0402_1005Metric | generic |
+| R10 | 1k | R_0402_1005Metric | generic |
+| R11 | 2k | R_0402_1005Metric | generic |
 | J2 | USB-C 16P | USB_C_Receptacle_HRO_TYPE-C-31-M-12 | Korean Hroparts TYPE-C-31-M-12 |
 | U5 | USBLC6-2SC6 | SOT-23-6 | ST USBLC6-2SC6 |
+| Q1 | AO3401A | SOT-23 | AOS AO3401A |
+| R17 | 100k | R_0402_1005Metric | generic |
+| R19 | 5.1k | R_0402_1005Metric | generic |
+| R20 | 4.7k | R_0402_1005Metric | generic |
+| R21 | 1k | R_0402_1005Metric | generic |
+| Q2 | 2N7002 | SOT-23 | 2N7002 |
+| R18 | 100k | R_0402_1005Metric | generic |
 | R13 | 220R | R_0402_1005Metric | generic |
 | R14 | 220R | R_0402_1005Metric | generic |
 | R15 | 4.7k | R_0402_1005Metric | generic |
@@ -66,12 +73,13 @@ The crystal load capacitors C4 and C5 each connect from one crystal terminal (`X
 
 | Net | Pins |
 |---|---|
-| `+3V3` | U1.1, U1.11, U1.20, U1.30, U1.38, U1.44, U1.45, U1.49, U1.53, U1.54, C6.1, R3.2, C10.1, C11.1, C13.1, C14.1, C16.1, C17.1, C19.1, R1.2, U2.8, C3.1, U3.5, C2.1, R15.2, R16.2, R12.2, J3.2 |
+| `+3V3` | U1.1, U1.11, U1.20, U1.30, U1.38, U1.44, U1.45, U1.49, U1.53, U1.54, C6.1, R3.2, C10.1, C11.1, C13.1, C14.1, C16.1, C17.1, C19.1, U2.8, R1.2, C3.1, U3.5, C2.1, R15.2, R16.2, R12.2, J3.2 |
 | `LINK_A` | U1.2, R13.2, R15.1 |
 | `LINK_B` | U1.3, R14.2, R16.1 |
 | `HAND` | U1.4, R12.1 |
-| `VSENSE` | U1.5, R10.2, R11.1 |
-| `+1V1` | U1.6, U1.23, U1.39, U1.50, L1.2, C7.1, C12.1, C15.1, C18.1 |
+| `VSENSE` | U1.5, R10.2, R11.1, R20.2 |
+| `+1V1` | U1.6, U1.23, U1.39, U1.50, C7.1, L1.1, C12.1, C15.1, C18.1 |
+| `LINK_PWR_EN` | U1.19, Q2.1, R18.1 |
 | `XIN` | U1.21, Y1.1, C4.1 |
 | `XOUT` | U1.22, R2.1 |
 | `SWCLK` | U1.24, TP1.1 |
@@ -79,6 +87,7 @@ The crystal load capacitors C4 and C5 each connect from one crystal terminal (`X
 | `RUN` | U1.26, R1.1, SW1.1 |
 | `EXP_SDA` | U1.27, J3.3 |
 | `EXP_SCL` | U1.28, J3.4 |
+| `ROW4` | U1.29 |
 | `COL0` | U1.31 |
 | `COL1` | U1.32 |
 | `COL2` | U1.33 |
@@ -89,10 +98,10 @@ The crystal load capacitors C4 and C5 each connect from one crystal terminal (`X
 | `ROW1` | U1.40 |
 | `ROW2` | U1.41 |
 | `ROW3` | U1.42 |
-| `ROW4` | U1.43 |
+| `CC_SENSE` | U1.43, R21.2 |
 | `VREG_AVDD` | U1.46, C9.1, R3.1 |
-| `GND` | U1.47, U1.61, C6.2, C7.2, C9.2, C10.2, C11.2, C12.2, C13.2, C14.2, C15.2, C16.2, C17.2, C18.2, C19.2, Y1.2, Y1.4, C4.2, C5.2, TP3.1, U2.4, C3.2, SW1.2, SW2.2, J1.A1, J1.B1, J1.SH, J1.A12, J1.B12, R5.2, R6.2, U4.2, U3.2, C1.2, C2.2, R11.2, J2.A1, J2.B1, J2.SH, J2.A12, J2.B12, U5.2, J3.1 |
-| `VREG_LX` | U1.48, L1.1 |
+| `GND` | U1.47, U1.61, C6.2, C7.2, C9.2, C10.2, C11.2, C12.2, C13.2, C14.2, C15.2, C16.2, C17.2, C18.2, C19.2, Y1.2, Y1.4, C4.2, C5.2, U2.4, TP3.1, C3.2, SW1.2, SW2.2, J1.A1, J1.B1, J1.SH, J1.A12, J1.B12, R5.2, R6.2, U4.2, U3.2, C1.2, C2.2, R11.2, J2.A1, J2.B1, J2.SH, J2.A12, J2.B12, U5.2, R19.2, Q2.2, R18.2, J3.1 |
+| `VREG_LX` | U1.48, L1.2 |
 | `USB_DM` | U1.51, R7.1 |
 | `USB_DP` | U1.52, R8.1 |
 | `QSPI_SD3` | U1.55, U2.7 |
@@ -109,9 +118,12 @@ The crystal load capacitors C4 and C5 each connect from one crystal terminal (`X
 | `CC1` | J1.A5, R5.1 |
 | `CC2` | J1.B5, R6.1 |
 | `VBUS_F` | F1.2, D1.2 |
-| `+5V` | D1.1, U3.1, U3.3, C1.1, J2.A4, J2.A9, J2.B4, J2.B9, U5.5 |
+| `+5V` | D1.1, U3.1, U3.3, C1.1, Q1.2, R17.2 |
+| `LINK_VBUS` | J2.A4, J2.A9, J2.B4, J2.B9, U5.5, Q1.3 |
+| `LINK_CC` | J2.A5, J2.B5, R19.1, R20.1, R21.1 |
 | `LINK_A_CON` | J2.A6, J2.B6, U5.1, U5.6, R13.1 |
 | `LINK_B_CON` | J2.A7, J2.B7, U5.3, U5.4, R14.1 |
+| `LINK_GATE` | Q1.1, R17.1, Q2.3 |
 
 ### RP2350A GPIO use - left half
 
@@ -132,10 +144,10 @@ The crystal load capacitors C4 and C5 each connect from one crystal terminal (`X
 | GP12 | 16 | - |
 | GP13 | 17 | - |
 | GP14 | 18 | - |
-| GP15 | 19 | - |
+| GP15 | 19 | LINK_PWR_EN |
 | GP16 | 27 | EXP_SDA |
 | GP17 | 28 | EXP_SCL |
-| GP18 | 29 | - |
+| GP18 | 29 | ROW4 |
 | GP19 | 31 | COL0 |
 | GP20 | 32 | COL1 |
 | GP21 | 33 | COL2 |
@@ -146,18 +158,18 @@ The crystal load capacitors C4 and C5 each connect from one crystal terminal (`X
 | GP26 | 40 | ROW1 |
 | GP27 | 41 | ROW2 |
 | GP28 | 42 | ROW3 |
-| GP29 | 43 | ROW4 |
+| GP29 | 43 | CC_SENSE |
 
 ## Nets - right half (60-key; the 48-key boards simply have no ROW4)
 
 | Net | Pins |
 |---|---|
-| `+3V3` | U1.1, U1.11, U1.20, U1.30, U1.38, U1.44, U1.45, U1.49, U1.53, U1.54, C6.1, R3.2, C10.1, C11.1, C13.1, C14.1, C16.1, C17.1, C19.1, R1.2, U2.8, C3.1, U3.5, C2.1, R15.2, R16.2, J3.2 |
+| `+3V3` | U1.1, U1.11, U1.20, U1.30, U1.38, U1.44, U1.45, U1.49, U1.53, U1.54, C6.1, R3.2, C10.1, C11.1, C13.1, C14.1, C16.1, C17.1, C19.1, U2.8, R1.2, C3.1, U3.5, C2.1, R15.2, R16.2, J3.2 |
 | `LINK_A` | U1.2, R13.2, R15.1 |
 | `LINK_B` | U1.3, R14.2, R16.1 |
 | `HAND` | U1.4, R12.1 |
-| `VSENSE` | U1.5, R10.2, R11.1 |
-| `+1V1` | U1.6, U1.23, U1.39, U1.50, L1.2, C7.1, C12.1, C15.1, C18.1 |
+| `VSENSE` | U1.5, R10.2, R11.1, R20.2 |
+| `+1V1` | U1.6, U1.23, U1.39, U1.50, C7.1, L1.1, C12.1, C15.1, C18.1 |
 | `ROW0` | U1.7 |
 | `ROW1` | U1.8 |
 | `ROW2` | U1.9 |
@@ -169,6 +181,7 @@ The crystal load capacitors C4 and C5 each connect from one crystal terminal (`X
 | `COL3` | U1.16 |
 | `COL4` | U1.17 |
 | `COL5` | U1.18 |
+| `LINK_PWR_EN` | U1.19, Q2.1, R18.1 |
 | `XIN` | U1.21, Y1.1, C4.1 |
 | `XOUT` | U1.22, R2.1 |
 | `SWCLK` | U1.24, TP1.1 |
@@ -176,9 +189,10 @@ The crystal load capacitors C4 and C5 each connect from one crystal terminal (`X
 | `RUN` | U1.26, R1.1, SW1.1 |
 | `EXP_SDA` | U1.27, J3.3 |
 | `EXP_SCL` | U1.28, J3.4 |
+| `CC_SENSE` | U1.43, R21.2 |
 | `VREG_AVDD` | U1.46, C9.1, R3.1 |
-| `GND` | U1.47, U1.61, C6.2, C7.2, C9.2, C10.2, C11.2, C12.2, C13.2, C14.2, C15.2, C16.2, C17.2, C18.2, C19.2, Y1.2, Y1.4, C4.2, C5.2, TP3.1, U2.4, C3.2, SW1.2, SW2.2, J1.A1, J1.B1, J1.SH, J1.A12, J1.B12, R5.2, R6.2, U4.2, U3.2, C1.2, C2.2, R11.2, J2.A1, J2.B1, J2.SH, J2.A12, J2.B12, U5.2, R12.2, J3.1 |
-| `VREG_LX` | U1.48, L1.1 |
+| `GND` | U1.47, U1.61, C6.2, C7.2, C9.2, C10.2, C11.2, C12.2, C13.2, C14.2, C15.2, C16.2, C17.2, C18.2, C19.2, Y1.2, Y1.4, C4.2, C5.2, U2.4, TP3.1, C3.2, SW1.2, SW2.2, J1.A1, J1.B1, J1.SH, J1.A12, J1.B12, R5.2, R6.2, U4.2, U3.2, C1.2, C2.2, R11.2, J2.A1, J2.B1, J2.SH, J2.A12, J2.B12, U5.2, R19.2, Q2.2, R18.2, R12.2, J3.1 |
+| `VREG_LX` | U1.48, L1.2 |
 | `USB_DM` | U1.51, R7.1 |
 | `USB_DP` | U1.52, R8.1 |
 | `QSPI_SD3` | U1.55, U2.7 |
@@ -195,9 +209,12 @@ The crystal load capacitors C4 and C5 each connect from one crystal terminal (`X
 | `CC1` | J1.A5, R5.1 |
 | `CC2` | J1.B5, R6.1 |
 | `VBUS_F` | F1.2, D1.2 |
-| `+5V` | D1.1, U3.1, U3.3, C1.1, J2.A4, J2.A9, J2.B4, J2.B9, U5.5 |
+| `+5V` | D1.1, U3.1, U3.3, C1.1, Q1.2, R17.2 |
+| `LINK_VBUS` | J2.A4, J2.A9, J2.B4, J2.B9, U5.5, Q1.3 |
+| `LINK_CC` | J2.A5, J2.B5, R19.1, R20.1, R21.1 |
 | `LINK_A_CON` | J2.A6, J2.B6, U5.1, U5.6, R13.1 |
 | `LINK_B_CON` | J2.A7, J2.B7, U5.3, U5.4, R14.1 |
+| `LINK_GATE` | Q1.1, R17.1, Q2.3 |
 
 ### RP2350A GPIO use - right half
 
@@ -218,7 +235,7 @@ The crystal load capacitors C4 and C5 each connect from one crystal terminal (`X
 | GP12 | 16 | COL3 |
 | GP13 | 17 | COL4 |
 | GP14 | 18 | COL5 |
-| GP15 | 19 | - |
+| GP15 | 19 | LINK_PWR_EN |
 | GP16 | 27 | EXP_SDA |
 | GP17 | 28 | EXP_SCL |
 | GP18 | 29 | - |
@@ -232,4 +249,4 @@ The crystal load capacitors C4 and C5 each connect from one crystal terminal (`X
 | GP26 | 40 | - |
 | GP27 | 41 | - |
 | GP28 | 42 | - |
-| GP29 | 43 | - |
+| GP29 | 43 | CC_SENSE |

@@ -25,3 +25,11 @@
 
 /* Second-stage bootloader for the W25Q128JV (RP2040 builds only; the RP2350 boot ROM does not need one). */
 #define RP2040_FLASH_W25Q080
+
+/* ---- LINK port power (see split_print_v2.c) ------------------------------
+ * GP15 drives Q1, which connects +5V to the LINK port.  GP29 (ADC) reads the
+ * LINK port's CC line: about 0.85-1.1 V when a power sink (the other half) is on
+ * the far end, about 1.6 V or more when nothing, or a power source, is there.     */
+#define LINK_PWR_EN_PIN GP15
+#define LINK_CC_PIN GP29
+#define LINK_CC_SINK_MAX_MV 1300

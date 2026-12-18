@@ -33,7 +33,7 @@ OUT = os.path.join(HERE, "out")
 
 # ---- tunables not shared with the PCB ---------------------------------------
 PRINT_TOL = 0.0          # added to every switch cutout side (raise to ~0.1 if switches are tight)
-USB_CUT_W = 13.0         # opening for the USB-C plug overmold
+USB_CUT_W = 12.4         # opening for the USB-C plug overmold (ports are 15 mm apart)
 USB_CUT_BELOW = 5.2      # opening extends this far below the PCB underside
 BTN_HOLE_D = 3.5         # RESET / BOOT access holes in the floor
 POST_D = 3.0             # PCB support posts
@@ -137,7 +137,7 @@ class Case:
         U, m = self.lay["U"], self.lay["main_rows"]
         pts = []
         for k in self.lay["keys"]:
-            if k.get("thumb") is None and k["col"] in (1, 4) and k["row"] % 2 == 0 and k["row"] < m - 1:
+            if k["col"] in (1, 4) and k["row"] % 2 == 0 and k["row"] < m - 1:
                 pts.append((k["x"], k["y"] + 0.535 * U))
         return pts
 

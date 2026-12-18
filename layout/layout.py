@@ -9,8 +9,8 @@ which the PCB generator and the case generator both read.
 Coordinate system: TOP VIEW, millimetres, x to the right, y DOWN (same as
 KiCad).  Rotations are degrees CLOCKWISE as seen from the top.
 The left half is defined explicitly; the right half is its mirror image
-(x -> -x, rot -> -rot), except that chiral things (switch footprints, the MCU
-block) are re-placed un-mirrored at the mirrored location.
+(x -> -x), except that chiral things (switch footprints, the MCU block) are
+re-placed un-mirrored at the mirrored location.
 """
 import math
 
@@ -22,33 +22,28 @@ H = U / 2.0
 STAGGER = [0.0, 0.0, 4.75, 7.125, 4.75, 2.375]
 NCOLS = 6
 
+# Every row, including the bottom one, is six keys in line with the columns
+# (no thumb cluster).
 VARIANTS = {
-    "60": {"main_rows": 4},   # 6x4 + 6 bottom/thumb keys = 30 per half
-    "48": {"main_rows": 3},   # 6x3 + 6 bottom/thumb keys = 24 per half
+    "60": {"rows": 5},   # 6 x 5 = 30 per half
+    "48": {"rows": 4},   # 6 x 4 = 24 per half
 }
 HANDS = ("left", "right")
 
-# Bottom-row keys b0..b5 use these matrix columns (b0..b3 sit directly under
-# columns 2..5; the two fanned thumb keys borrow the outer two column nets,
-# which pass the MCU on their way in anyway).
-BOTTOM_ROW_COLS = [2, 3, 4, 5, 1, 0]
-THUMB_ROT = [15.0, 30.0]          # b4, b5
-
 # ---- board outline parameters -------------------------------------------
 EDGE_MARGIN = 2.2    # PCB edge beyond the key cell boundary
-CLOSE_R = 16.0       # morphological closing radius (fills concave notches)
-ROUND_R = 3.0        # convex corner radius
+ROUND_R = 3.0        # corner radius
 
 # ---- MCU block (top-view coordinates relative to the block's top-left) ----
-BLOCK_W = 40.0
-BLOCK_H = 46.0
+# A narrow strip beside the inner column.  Its right edge is the board edge.
+BLOCK_W = 28.0
+BLOCK_H = 66.0
 BLOCK_GAP = 1.5      # gap between inner key column cell edge and the block
-USB_HOST_X = 11.0    # J1: USB-C to the computer   (left port, seen from top)
-USB_LINK_X = 29.0    # J2: USB-C link to other half (right port, seen from top)
-MCU_XY = (16.0, 28.0)
-BTN_RESET_XY = (25.5, 39.5)
-BTN_BOOT_XY = (34.0, 39.5)
-BLOCK_HOLE_XY = (20.0, 4.6)   # mounting hole between the two USB-C ports
+USB_HOST_X = 6.5     # J1: USB-C to the computer   (left port, seen from top)
+USB_LINK_X = 21.5    # J2: USB-C link to other half (right port, seen from top)
+MCU_XY = (14.0, 30.0)
+BTN_RESET_XY = (6.5, 48.0)
+BTN_BOOT_XY = (19.5, 48.0)
 
 # ---- mechanical stack-up (z = 0 at PCB top surface, +z up) ----------------
 PCB_T = 1.6
@@ -59,7 +54,7 @@ STACK = {
     "floor_t": 2.0,
     "wall_t": 2.4,
     "pcb_gap": 0.4,             # PCB edge to case wall
-    "ledge_w": 1.2,             # PCB rests on this perimeter ledge
+    "ledge_w": 1.0,             # PCB rests on this perimeter ledge
     "mx_plate_t": 5.0,          # MX: plate top is 5.0 mm above PCB top
     "mx_lip_t": 1.5,            # MX clip-in thickness
     "mx_cutout": 14.0,
@@ -84,52 +79,55 @@ def rot(x, y, deg):
 
 def keys_left(variant):
     """Return list of key dicts for the left half."""
-    m = VARIANTS[variant]["main_rows"]
     keys = []
-    for r in range(m):
+    for r in range(VARIANTS[variant]["rows"]):
         for c in range(NCOLS):
             keys.append(dict(name="K%d%d" % (r, c), row=r, col=c,
                              x=c * U, y=r * U - STAGGER[c], rot=0.0))
-    # bottom row: b0..b3 continue columns 2..5
-    for i, c in enumerate((2, 3, 4, 5)):
-        keys.append(dict(name="K%d%d" % (m, BOTTOM_ROW_COLS[i]), row=m,
-                         col=BOTTOM_ROW_COLS[i], x=c * U,
-                         y=m * U - STAGGER[c], rot=0.0, thumb=i))
-    # fanned thumb keys: each pivots about the previous key's bottom-right corner
-    corner = (5 * U + H, m * U - STAGGER[5] + H)
-    for j, ang in enumerate(THUMB_ROT):
-        dx, dy = rot(H, -H, ang)
-        i = 4 + j
-        keys.append(dict(name="K%d%d" % (m, BOTTOM_ROW_COLS[i]), row=m,
-                         col=BOTTOM_ROW_COLS[i], x=corner[0] + dx,
-                         y=corner[1] + dy, rot=ang, thumb=i))
-        ex, ey = rot(2 * H, 0, ang)
-        corner = (corner[0] + ex, corner[1] + ey)
     return keys
 
 
 def y_top():
+    """Straight top edge: above the highest column."""
     return -max(STAGGER) - H - EDGE_MARGIN
+
+
+def y_bottom(variant):
+    """Straight bottom edge: below the lowest column."""
+    return (VARIANTS[variant]["rows"] - 1) * U - min(STAGGER) + H + EDGE_MARGIN
+
+
+def x_left():
+    return -H - EDGE_MARGIN
 
 
 def block_origin_left():
     return (5 * U + H + BLOCK_GAP, y_top())
 
 
+def x_right():
+    return block_origin_left()[0] + BLOCK_W
+
+
+def col_bottom(variant, c):
+    """Bottom edge of column c's last key cell."""
+    return (VARIANTS[variant]["rows"] - 1) * U - STAGGER[c] + H
+
+
 def holes_left(variant):
-    """M2 mounting holes (PCB, plate and tray bosses), left half."""
-    m = VARIANTS[variant]["main_rows"]
-    ks = keys_left(variant)
-    b5 = ks[-1]
+    """M2 mounting holes (PCB, plate and tray bosses), left half.
+
+    The straight top and bottom edges leave free strips above the low columns and
+    below the high ones; three holes sit in those, two in the MCU strip.
+    """
     bx, by = block_origin_left()
-    corner34 = (5 * U + H, m * U - STAGGER[5] + H)
     return [
-        dict(name="H1", x=0.5 * U, y=-H - 4.7),                         # top-left
-        dict(name="H2", x=bx + BLOCK_HOLE_XY[0], y=by + BLOCK_HOLE_XY[1]),  # between USB ports
-        dict(name="H3", x=b5["x"] + 6.0, y=b5["y"] - 20.0),             # inner edge
-        dict(name="H4", x=0.5 * U, y=m * U - H + 4.5),                  # bottom-left
-        dict(name="H5", x=5 * U + H + 5.0, y=m * U - STAGGER[5] - H - 8.0),  # above thumb fan
-        dict(name="H6", x=corner34[0] + 1.5, y=corner34[1] + 4.3),      # below thumb fan
+        dict(name="H1", x=0.5 * U, y=-H - 4.7),                    # top, between the two outer columns
+        dict(name="H2", x=5 * U + 2.0, y=-STAGGER[5] - H - 3.7),   # top, above the inner column (by the USB ports)
+        dict(name="H3", x=bx + BLOCK_W / 2, y=by + 56.0),          # below the MCU (on the block centre line, so it
+                                                                    # clears the un-mirrored block on both halves)
+        dict(name="H4", x=2 * U, y=col_bottom(variant, 2) + 3.45),  # bottom, under the ring-finger column
+        dict(name="H5", x=bx + 22.0, y=y_bottom(variant) - 6.0),   # bottom inner corner
     ]
 
 
@@ -145,15 +143,17 @@ def layout(variant, hand):
     ks = keys_left(variant)
     hs = holes_left(variant)
     bx, by = block_origin_left()
+    rect = [x_left(), y_top(), x_right(), y_bottom(variant)]
     if hand == "right":
         ks = [mirror_key(k) for k in ks]
         hs = [dict(h, x=-h["x"]) for h in hs]
         bx = -bx - BLOCK_W      # block is NOT mirrored, only relocated
+        rect = [-rect[2], rect[1], -rect[0], rect[3]]
+    rows = VARIANTS[variant]["rows"]
     return dict(
         variant=variant, hand=hand, U=U,
-        main_rows=VARIANTS[variant]["main_rows"],
-        rows=VARIANTS[variant]["main_rows"] + 1, cols=NCOLS,
-        keys=ks, holes=hs,
+        rows=rows, main_rows=rows, cols=NCOLS,
+        keys=ks, holes=hs, rect=rect,
         block=dict(x=bx, y=by, w=BLOCK_W, h=BLOCK_H,
                    usb_host_x=bx + USB_HOST_X, usb_link_x=bx + USB_LINK_X,
                    mcu=(bx + MCU_XY[0], by + MCU_XY[1]),

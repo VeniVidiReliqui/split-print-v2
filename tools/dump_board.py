@@ -3,7 +3,7 @@
 import json, sys, pcbnew
 b = pcbnew.LoadBoard(sys.argv[1])
 T = pcbnew.ToMM
-out = {"pads": [], "pad_polys": [], "tracks": [], "vias": [], "edge": [], "refs": []}
+out = {"pads": [], "pad_polys": [], "tracks": [], "vias": [], "edge": [], "refs": [], "zones": []}
 for fp in b.GetFootprints():
     out["refs"].append([fp.GetReference(), T(fp.GetPosition().x), T(fp.GetPosition().y), fp.GetLayer() == pcbnew.B_Cu])
     for p in fp.Pads():
@@ -23,6 +23,16 @@ for t in b.GetTracks():
     else:
         out["tracks"].append([T(t.GetStart().x), T(t.GetStart().y), T(t.GetEnd().x), T(t.GetEnd().y), T(t.GetWidth()),
                               t.GetLayer() == pcbnew.F_Cu, t.GetNetname()])
+for z in b.Zones():          # filled local zones (not the board-wide ground pours, not rule areas)
+    if z.GetIsRuleArea() or z.GetZoneName().startswith("GND_"):
+        continue
+    for lyr in (pcbnew.F_Cu, pcbnew.B_Cu):
+        if not z.IsOnLayer(lyr):
+            continue
+        fp_ = z.GetFilledPolysList(lyr)
+        for i in range(fp_.OutlineCount()):
+            o = fp_.Outline(i)
+            out["zones"].append([z.GetNetname(), lyr == pcbnew.F_Cu, [[T(o.CPoint(k).x), T(o.CPoint(k).y)] for k in range(o.PointCount())]])
 for d in b.GetDrawings():
     if d.GetLayer() == pcbnew.Edge_Cuts:
         out["edge"].append([T(d.GetStart().x), T(d.GetStart().y), T(d.GetEnd().x), T(d.GetEnd().y)])

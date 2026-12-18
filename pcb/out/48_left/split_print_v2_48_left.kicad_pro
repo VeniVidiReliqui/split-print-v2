@@ -121,6 +121,10 @@
         "pattern": "VBUS_F"
       },
       {
+        "netclass": "Power",
+        "pattern": "LINK_VBUS"
+      },
+      {
         "netclass": "Rail",
         "pattern": "+3V3"
       },

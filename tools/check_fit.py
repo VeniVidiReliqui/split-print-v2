@@ -34,13 +34,13 @@ for h in lay["holes"]:
     report("boss %s" % h["name"], Point(h["x"], h["y"]).buffer(st["boss_d"] / 2), 0.3)
 U, m = lay["U"], lay["main_rows"]
 posts = [(k["x"], k["y"] + 0.535 * U) for k in lay["keys"]
-         if k.get("thumb") is None and k["col"] in (1, 4) and k["row"] % 2 == 0 and k["row"] < m - 1]
+         if k["col"] in (1, 4) and k["row"] % 2 == 0 and k["row"] < m - 1]
 for i, (x, y) in enumerate(posts):
     report("post %d" % i, Point(x, y).buffer(1.5), 0.3)
 outline = Polygon(lay["outline"])
 ledge = outline.difference(outline.buffer(-st["ledge_w"], join_style=1))
 b = lay["block"]
-usb = unary_union([box(x - 6.5, lay["y_top"] - 1, x + 6.5, lay["y_top"] + 2.0) for x in (b["usb_host_x"], b["usb_link_x"])])
+usb = unary_union([box(x - 6.2, lay["y_top"] - 1, x + 6.2, lay["y_top"] + 2.0) for x in (b["usb_host_x"], b["usb_link_x"])])
 report("perimeter ledge", ledge.difference(usb), 0.2, skip=("J1.", "J2."))
 for ref, x in (("J1", b["usb_host_x"]), ("J2", b["usb_link_x"])):
     dx = abs(refs[ref][0] - x)
